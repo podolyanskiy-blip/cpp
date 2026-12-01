@@ -1,0 +1,201 @@
+// метод hasFirst() проверяет первое значение пары.
+// concept возможности вывода и сравнения. Ломает пара ({1, 2, 3}, 3), так как нельзя вывести vector
+
+#include <iostream>
+#include <vector>
+#include <string>
+#include <sstream>
+#include <concepts>
+#include <charconv>
+
+using namespace std;
+
+template <typename T>
+concept PairType = requires(ostream& out, const T& a, const T& b) {
+    out << a;
+    { a == b } -> convertible_to<bool>;
+};
+
+template <PairType T, PairType U>
+class Pair {
+public:
+    T first;
+    U second;
+
+    Pair(T f, U s) : first(f), second(s) {}
+
+    bool operator==(const Pair& other) const {
+        return first == other.first && second == other.second;
+    }
+
+    bool hasFirst(const T& value) const {
+        return first == value;
+    }
+
+    friend ostream& operator<<(ostream& out, const Pair& p) {
+        out << "(" << p.first << ", " << p.second << ")";
+        return out;
+    }
+};
+
+int toInt(const string& s) {
+    int value;
+
+    auto result = from_chars(s.data(), s.data() + s.size(), value);
+
+    if (result.ec != errc() || result.ptr != s.data() + s.size()) {
+        throw runtime_error("invalid number");
+    }
+
+    return value;
+}
+
+template <typename T, typename U>
+void printJournal(const vector<Pair<T, U>>& journal) {
+    if (journal.empty()) {
+        cout << "(empty)\n";
+        return;
+    }
+
+    for (int i = 0; i < journal.size(); ++i) {
+        if (i > 0) {
+            cout << " ";
+        }
+        cout << journal[i];
+    }
+    cout << '\n';
+}
+
+int main() {
+    vector<Pair<string, int>> room;
+    vector<Pair<int, string>> course;
+
+    string line;
+
+    while (getline(cin, line)) {
+        istringstream ss(line);
+
+        string cmd;
+        ss >> cmd;
+
+        if (cmd == "quit") {
+            string extra;
+
+            if (ss >> extra) {
+                cout << "error\n";
+            } else {
+                break;
+            }
+        }
+
+        try {
+            string name, value, extra;
+
+            if (cmd == "put") {
+                string journal;
+                ss >> journal;
+
+                if (journal == "room") {
+                    if (!(ss >> name >> value) || (ss >> extra)) {
+                        throw runtime_error("wrong arguments");
+                    }
+
+                    int aud = toInt(value);
+                    room.emplace_back(name, aud);
+                } else if (journal == "course") {
+                    if (!(ss >> name >> value) || (ss >> extra)) {
+                        throw runtime_error("wrong arguments");
+                    }
+
+                    int slot = toInt(name);
+                    course.emplace_back(slot, value);
+                } else {
+                    throw runtime_error("unknown journal");
+                }
+            } else if (cmd == "print") {
+                string journal;
+
+                if (!(ss >> journal) || (ss >> extra)) {
+                    throw runtime_error("wrong arguments");
+                }
+
+                if (journal == "room") {
+                    printJournal(room);
+                }
+                else if (journal == "course") {
+                    printJournal(course);
+                }
+                else {
+                    throw runtime_error("unknown journal");
+                }
+            } else if (cmd == "find") {
+                string journal;
+
+                if (!(ss >> journal >> name) || (ss >> extra)) {
+                    throw runtime_error("wrong arguments");
+                }
+
+                if (journal != "room") {
+                    throw runtime_error("unknown journal");
+                }
+
+                bool found = false;
+
+                for (const auto& p : room) {
+                    if (p.hasFirst(name)) {
+                        cout << p << '\n';
+                        found = true;
+                        break;
+                    }
+                }
+
+                if (!found) {
+                    throw runtime_error("not found");
+                }
+            } else if (cmd == "eq") {
+                string journal, firstIndex, secondIndex;
+
+                if (!(ss >> journal >> firstIndex >> secondIndex) ||
+                    (ss >> extra)) {
+                    throw runtime_error("wrong arguments");
+                }
+
+                int i = toInt(firstIndex);
+                int j = toInt(secondIndex);
+
+                if (i < 0 || j < 0) {
+                    throw runtime_error("invalid index");
+                }
+
+                if (journal == "room") {
+                    if (i >= room.size() || j >= room.size()) {
+                        throw runtime_error("invalid index");
+                    }
+
+                    if (room[i] == room[j]) {
+                        cout << "equal\n";
+                    } else {
+                        cout << "not equal\n";
+                    }
+                } else if (journal == "course") {
+                    if (i >= course.size() || j >= course.size()) {
+                        throw runtime_error("invalid index");
+                    }
+
+                    if (course[i] == course[j]) {
+                        cout << "equal\n";
+                    } else {
+                        cout << "not equal\n";
+                    }
+                } else {
+                    throw runtime_error("unknown journal");
+                }
+            } else {
+                throw runtime_error("unknown command");
+            }
+        }
+        catch (const exception& e) {
+            cout << "error: " << e.what() << '\n';
+        }
+    }
+}
