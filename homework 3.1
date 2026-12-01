@@ -1,0 +1,141 @@
+// Доп команда: avg - средний балл.
+
+#include <iostream>
+#include <vector>
+#include <string>
+#include <sstream>
+#include <exception>
+#include <charconv>
+
+using namespace std;
+
+class LabError : public exception {
+    string msg;
+
+public:
+    LabError(const string& text) : msg(text) {}
+
+    const char* what() const noexcept override {
+        return msg.c_str();
+    }
+};
+
+class ParseError : public LabError {
+public:
+    ParseError(const string& text) : LabError(text) {}
+};
+
+class RangeError : public LabError {
+public:
+    RangeError() : LabError("score out of range") {}
+};
+
+class StateError : public LabError {
+public:
+    StateError(const string& text) : LabError(text) {}
+};
+
+int toInt(const string& s) {
+    int n;
+    auto res = from_chars(s.data(), s.data() + s.size(), n);
+
+    if (res.ec != errc() || res.ptr != s.data() + s.size()) {
+        throw ParseError("invalid number");
+    }
+    return n;
+}
+
+class Journal {
+    vector<pair<int, int>> data;
+
+public:
+    void add(int id, int score) {
+        if (score < 0 || score > 10) {
+            throw RangeError();
+        }
+        data.push_back({id, score});
+    }
+
+    void undo() {
+        if (data.empty()) {
+            throw StateError("nothing to undo");
+        }
+        data.pop_back();
+    }
+
+    void list() const {
+        if (data.empty()) {
+            cout << "empty\n";
+            return;
+        }
+        for (int i = 0; i < data.size(); ++i) {
+            if (i != 0){
+                cout << " ";
+            }
+            cout << data[i].first << ":" << data[i].second;
+        }
+        cout << '\n';
+    }
+
+    void avg() const {
+        if (data.empty()) {
+            throw StateError("nothing to calculate");
+        }
+        int sum = 0;
+        for (const auto& p : data) {
+            sum += p.second;
+        }
+        cout << static_cast<double>(sum) / data.size() << '\n';
+    }
+};
+
+int main() {
+    Journal journal;
+    string line;
+
+    while (getline(cin, line)) {
+        istringstream ss(line);
+        string cmd;
+        ss >> cmd;
+
+        if (cmd == "stop") {
+            string extra;
+
+            if (ss >> extra){
+                cout << "error: wrong number of arguments\n";
+            } else {
+                break;
+            }
+        }
+        try {
+            string a, b, extra;
+
+            if (cmd == "add") {
+                if (!(ss >> a >> b) || (ss >> extra)) {
+                    throw ParseError("wrong number of arguments");
+                }
+                journal.add(toInt(a), toInt(b));
+            } else if (cmd == "undo") {
+                if (ss >> extra) {
+                    throw ParseError("wrong number of arguments");
+                }
+                journal.undo();
+            } else if (cmd == "list") {
+                if (ss >> extra) {
+                    throw ParseError("wrong number of arguments");
+                }
+                journal.list();
+            } else if (cmd == "avg") {
+                if (ss >> extra) {
+                    throw ParseError("wrong number of arguments");
+                }
+                journal.avg();
+            } else {
+                throw ParseError("unknown command");
+            }
+        }
+        catch (const LabError& e) {
+            cout << "error: " << e.what() << '\n';
+        }
+    }
+}
