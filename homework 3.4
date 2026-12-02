@@ -1,0 +1,129 @@
+// filter_priority k — оставляет заявки с priority >= k
+
+#include <iostream>
+#include <string>
+#include <sstream>
+#include <vector>
+#include <algorithm>
+#include <functional>
+
+using namespace std;
+
+struct Request {
+    int id;
+    int course;
+    int priority;
+};
+
+class IsCourse {
+private:
+    int course;
+
+public:
+    IsCourse(int c) {
+        course = c;
+    }
+    bool operator()(const Request& request) const {
+        return request.course == course;
+    }
+};
+
+void applyFilter(vector<Request>& requests, function<bool(const Request&)> predicate) {
+    vector<Request> result;
+
+    for (const Request& request : requests) {
+        if (predicate(request)) {
+            result.push_back(request);
+        }
+    }
+    requests = result;
+}
+
+void printRequests(const vector<Request>& requests) {
+    if (requests.empty()) {
+        cout << "(empty)" << endl;
+        return;
+    }
+
+    for (int i = 0; i < requests.size(); i++) {
+        if (i > 0) {
+            cout << " ";
+        }
+        cout << requests[i].id << ":" << requests[i].course << ":" << requests[i].priority;
+    }
+    cout << endl;
+}
+
+int main() {
+    vector<Request> requests;
+    string line;
+
+    while (getline(cin, line)) {
+        stringstream ss(line);
+        string cmd;
+        ss >> cmd;
+
+        if (cmd == "quit") {
+            string extra;
+            if (ss >> extra) {
+                cout << "error" << endl;
+                continue;
+            }
+            break;
+        } else if (cmd == "add") {
+            int id, course, priority;
+            string extra;
+
+            if (!(ss >> id >> course >> priority) || (ss >> extra)) {
+                cout << "error" << endl;
+                continue;
+            }
+            requests.push_back({id, course, priority});
+        } else if (cmd == "print") {
+            string extra;
+
+            if (ss >> extra) {
+                cout << "error" << endl;
+                continue;
+            }
+            printRequests(requests);
+        }
+        else if (cmd == "filter_course") {
+            int course;
+            string extra;
+            if (!(ss >> course) || (ss >> extra)) {
+                cout << "error" << endl;
+                continue;
+            }
+            IsCourse predicate(course);
+            applyFilter(requests, predicate);
+        }
+        else if (cmd == "sort_priority") {
+            string extra;
+
+            if (ss >> extra) {
+                cout << "error" << endl;
+                continue;
+            }
+            sort(requests.begin(), requests.end(), 
+                 [](const Request& a, const Request& b) {
+                     return a.priority > b.priority;
+                 });
+        }
+        else if (cmd == "filter_priority") {
+            int minPriority;
+            string extra;
+            if (!(ss >> minPriority) || (ss >> extra)) {
+                cout << "error" << endl;
+                continue;
+            }
+            applyFilter(requests,
+                [minPriority](const Request& request) {
+                    return request.priority >= minPriority;
+                });
+        }
+        else {
+            cout << "error" << endl;
+        }
+    }
+}
