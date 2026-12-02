@@ -1,0 +1,185 @@
+//    Дополнение: команда new позволяет создать или очистить черновик.
+
+#include <iostream>
+#include <string>
+#include <sstream>
+#include <map>
+#include <cstring>
+#include <utility>
+
+using namespace std;
+
+class Draft {
+private:
+    char* data;
+    size_t size;
+    size_t capacity;
+
+public:
+    Draft() {
+        data = nullptr;
+        size = 0;
+        capacity = 0;
+    }
+
+    ~Draft() {
+        delete[] data;
+    }
+
+    Draft(const Draft& other) {
+        size = other.size;
+        capacity = other.size;
+
+        if (size == 0) {
+            data = nullptr;
+        } else {
+            data = new char[size + 1];
+            strcpy(data, other.data);
+        }
+    }
+
+    Draft(Draft&& other) noexcept {
+        data = other.data;
+        size = other.size;
+        capacity = other.capacity;
+
+        other.data = nullptr;
+        other.size = 0;
+        other.capacity = 0;
+    }
+
+    void swap(Draft& other) noexcept {
+        std::swap(data, other.data);
+        std::swap(size, other.size);
+        std::swap(capacity, other.capacity);
+    }
+
+    Draft& operator=(const Draft& other) {
+        if (this != &other) {
+            Draft temp(other);
+            swap(temp);
+        }
+
+        return *this;
+    }
+
+    Draft& operator=(Draft&& other) noexcept {
+        if (this != &other) {
+            Draft temp(std::move(other));
+            swap(temp);
+        }
+
+        return *this;
+    }
+
+    void append(const string& text) {
+        if (text.empty()) {
+            return;
+        }
+
+        size_t newSize = size + text.size();
+
+        char* newData = new char[newSize + 1];
+
+        if (size > 0) {
+            strcpy(newData, data);
+        } else {
+            newData[0] = '\0';
+        }
+
+        strcat(newData, text.c_str());
+
+        delete[] data;
+
+        data = newData;
+        size = newSize;
+        capacity = newSize;
+    }
+
+    void clear() {
+        delete[] data;
+
+        data = nullptr;
+        size = 0;
+        capacity = 0;
+    }
+
+    friend ostream& operator<<(ostream& out, const Draft& draft) {
+        if (draft.size == 0) {
+            out << "(empty)";
+        } else {
+            out << draft.data;
+        }
+        return out;
+    }
+};
+
+int main() {
+    map<string, Draft> drafts;
+    string line;
+
+    while (getline(cin, line)) {
+        stringstream ss(line);
+
+        string cmd;
+        string name;
+        string text;
+        string extra;
+
+        ss >> cmd;
+
+        if (cmd == "quit") {
+            if (ss >> extra) {
+                cout << "error\n";
+            } else {
+                break;
+            }
+        } else if (cmd == "new") {
+            if (!(ss >> name) || (ss >> extra)) {
+                cout << "error\n";
+            } else {
+                drafts[name].clear();
+            }
+        } else if (cmd == "append") {
+            if (!(ss >> name >> text) || (ss >> extra)) {
+                cout << "error\n";
+            } else if (drafts.find(name) == drafts.end()) {
+                cout << "error\n";
+            } else {
+                drafts[name].append(text);
+            }
+        } else if (cmd == "show") {
+            if (!(ss >> name) || (ss >> extra)) {
+                cout << "error\n";
+            } else if (drafts.find(name) == drafts.end()) {
+                cout << "error\n";
+            } else {
+                cout << drafts[name] << '\n';
+            }
+        } else if (cmd == "copy") {
+            string dst;
+            string src;
+
+            if (!(ss >> dst >> src) || (ss >> extra)) {
+                cout << "error\n";
+            } else if (drafts.find(dst) == drafts.end() || drafts.find(src) == drafts.end()) {
+                cout << "error\n";
+            } else {
+                drafts[dst] = drafts[src];
+            }
+        } else if (cmd == "move") {
+            string dst;
+            string src;
+
+            if (!(ss >> dst >> src) || (ss >> extra)) {
+                cout << "error\n";
+            } else if (drafts.find(dst) == drafts.end() || drafts.find(src) == drafts.end()) {
+                cout << "error\n";
+            } else {
+                drafts[dst] = std::move(drafts[src]);
+            }
+        } else {
+            cout << "error\n";
+        }
+    }
+}
