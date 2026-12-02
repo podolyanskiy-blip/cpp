@@ -1,0 +1,79 @@
+// rename() позволяет изменить имя ресурса.
+
+#include <iostream>
+#include <string>
+#include <stdexcept>
+
+using namespace std;
+
+class PrinterGuard {
+private:
+    string name;
+    bool acquired;
+    static int activeResources;
+
+public:
+    PrinterGuard(const string& resourceName) {
+        name = resourceName;
+        acquired = true;
+        activeResources++;
+        cout << "acquired " << name << endl;
+    }
+
+    PrinterGuard(const PrinterGuard&) = delete;
+    PrinterGuard& operator=(const PrinterGuard&) = delete;
+
+    ~PrinterGuard() {
+        if (acquired) {
+            acquired = false;
+            activeResources--;
+            cout << "released " << name << endl;
+        }
+    }
+
+    void use() {
+        if (acquired) {
+            cout << "using " << name << endl;
+        }
+    }
+
+    void rename(const string& newName) {
+        if (acquired) {
+            name = newName;
+        }
+    }
+
+    static bool isFree() {
+        return activeResources == 0;
+    }
+};
+
+int PrinterGuard::activeResources = 0;
+
+int main() {
+    {
+        PrinterGuard printer("lab-printer");
+        printer.use();
+    }
+
+    if (PrinterGuard::isFree()) {
+        cout << "free" << endl;
+    } else {
+        cout << "busy" << endl;
+    }
+
+    try {
+        {
+            PrinterGuard printer("lab-printer");
+            throw runtime_error("simulated failure");
+        }
+    } catch (const exception& e) {
+        cout << "error: " << e.what() << endl;
+    }
+
+    if (PrinterGuard::isFree()) {
+        cout << "free" << endl;
+    } else {
+        cout << "busy" << endl;
+    }
+}
